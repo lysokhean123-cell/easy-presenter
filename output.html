@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<title>Audience Screen — Easy Presenter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/stage.css?v=54">
+<style>
+  /* The audience screen: only the slide, nothing else. */
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body.hide-cursor { cursor: none; }
+  .box, .layer { position: fixed; inset: 0; }
+  #blackout { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity .5s; pointer-events: none; }
+  #blackout.on { opacity: 1; }
+  #cornerTimer {
+    position: fixed; right: 2.5vw; top: 3vh; display: none;
+    font: 800 7vh 'Inter', sans-serif; font-variant-numeric: tabular-nums;
+    color: #fff; background: rgba(0,0,0,.55); padding: .15em .55em; border-radius: .3em;
+  }
+  #cornerTimer.done { color: #ff5a5a; }
+  #hint {
+    position: fixed; left: 50%; bottom: 6vh; transform: translateX(-50%);
+    background: rgba(255,255,255,.12); color: #fff; padding: 12px 22px; border-radius: 12px;
+    font: 16px 'Kantumruy Pro', 'Inter', sans-serif; text-align: center; transition: opacity .8s; line-height: 1.6;
+  }
+  #hint.gone { opacity: 0; pointer-events: none; }
+  #soundHint {
+    position: fixed; left: 50%; bottom: 3vh; transform: translateX(-50%); z-index: 5;
+    background: rgba(0,0,0,.75); color: #fff; padding: 10px 20px; border-radius: 10px;
+    font: 600 18px 'Kantumruy Pro', 'Inter', sans-serif; cursor: pointer;
+  }
+  #soundHint[hidden] { display: none; }
+</style>
+</head>
+<body>
+  <div id="bgBox" class="box"></div>
+  <div id="fgBox" class="box"></div>
+  <div id="blackout" class="on"></div>
+  <div id="cornerTimer"></div>
+  <div id="hint">Double-click for full screen<br><small>F = full screen · click once to allow video sound</small></div>
+  <div id="soundHint" hidden>🔇 Click here once to turn the sound on</div>
+
+<script src="js/richtext.js?v=54"></script>
+<script src="js/render.js?v=54"></script>
+<script src="js/transitions.js?v=54"></script>
+<script>
+// =============================================================
+//  The audience screen listens for messages from the control
+//  window (index.html) and draws whatever slide is LIVE.
+//  Background and text are separate layers, so a looping video
+//  background keeps playing smoothly while the lyrics change.
+// =============================================================
+const media = {};          // media id -> blob URL
+const asked = new Set();   // media we already requested
+let state = null;
+let lastBg = '', lastFg = '', lastSlideId = null, lastClear = false, mediaVersion = 0, lastMsg = 0;
+
+const bgBox = document.getElementById('bgBox');
+const fgBox = document.getElementById('fgBox');
+
+function getUrl(id) {
+  if (media[id]) return media[id];
+  if (!asked.has(id) && window.opener) {
+    asked.add(id);
+    window.opener.postMessage({ type: 'needMedia', id }, '*');
+  }
+  return null;
+}
+
+// Replace the content of a layer box, using a transition (see js/transitions.js).
+function swap(box, fill, choice) {
+  const layer = document.createElement('div');
+  layer.className = 'layer';
+  const stage = document.createElement('div');
+  stage.className = 'stage transparent';
+  layer.appendChild(stage);
+  fill(stage);
+  const old = [...box.children];
+  box.appendChild(layer);
+  fitStage(layer, stage);
+  if (choice && choice.text) Transitions.runText(old, layer, choice);   // only the words move
+  else Transitions.run(old, layer, choice);
+}
+
+// true when the background needs no file, or its file has arrived already.
+// Then a new file for something else (a picture on the slide) does not restart the video.
+function bgHasMedia(slide) {
+  const id = slide.background && slide.background.mediaId;
+  return !id || slide.background.type === 'color' || !!media[id];
+}
+
+function draw() {
+  if (!state) return;
+  Timer.load(state.timer);
+  const slide = state.slide;
+  const changedSlide = (slide && slide.id) !== lastSlideId;
+  const chosen = state.transition || { style: 'fade', ms: 600 };
+  const gentle = { style: 'fade', ms: 300 };   // for changes that are not a new slide
+  const instant = { style: 'none', ms: 0 };
+
+  const bgKey = slide ? bgKeyOf(slide.background) + '|' + (bgHasMedia(slide) ? 'ok' : mediaVersion) : 'none';
+  if (bgKey !== lastBg) {
+    lastBg = bgKey;
+    swap(bgBox, stage => { if (slide) stage.appendChild(buildBackground(slide.background, { play: true, getUrl })); }, changedSlide ? chosen : { style: 'fade', ms: 800 });   // 🌄 live background: soft fade
+  }
+
+  const fgKey = slide ? JSON.stringify(slide.elements) + '|' + state.clear + '|' + mediaVersion : 'none';
+  if (fgKey !== lastFg) {
+    lastFg = fgKey;
+    swap(fgBox, stage => {
+      if (!slide) return;
+      for (const el of slide.elements) {
+        if (state.clear && el.type === 'text') continue;
+        stage.appendChild(buildElement(el, { play: true, getUrl }));
+      }
+    }, changedSlide ? (state.textAnim || chosen)       // new slide: text animation, or the slide transition
+      : state.clear !== lastClear ? gentle : instant);   // instant while editing the same slide
+  }
+  lastSlideId = slide && slide.id;
+  lastClear = state.clear;
+
+  document.getElementById('blackout').classList.toggle('on', !!state.black || !slide);
+  document.getElementById('cornerTimer').style.display = state.timerOverlay ? 'block' : 'none';
+}
+
+window.addEventListener('message', e => {
+  if (e.source !== window.opener) return;   // only listen to the control window
+  const m = e.data || {};
+  lastMsg = Date.now();
+  if (m.type === 'show') { state = m; draw(); }
+  if (m.type === 'video') controlVideos(document, m.action);
+  if (m.type === 'media') {
+    media[m.id] = URL.createObjectURL(m.blob);
+    mediaVersion++;
+    draw();
+  }
+});
+
+// Say hello so the control window sends us the live slide.
+function hello() { if (window.opener) window.opener.postMessage({ type: 'hello' }, '*'); }
+hello();
+setInterval(() => { if (Date.now() - lastMsg > 4000) hello(); }, 2000);
+
+// Timers tick here too.
+setInterval(() => {
+  const sec = Timer.seconds();
+  tickTimers(document, sec);
+  const ct = document.getElementById('cornerTimer');
+  ct.textContent = formatTime(sec);
+  ct.classList.toggle('done', sec <= 0);
+}, 250);
+
+// Keep slides scaled to the window.
+window.addEventListener('resize', () => {
+  document.querySelectorAll('.layer').forEach(l => fitStage(l, l.firstChild));
+});
+
+// Sound blocked by the browser? One click (or key press) on this screen turns it back on.
+function unblockSound() {
+  document.querySelectorAll('video[data-blocked]').forEach(v => {
+    delete v.dataset.blocked;
+    v.muted = false;           // a paused video stays paused
+  });
+  document.getElementById('soundHint').hidden = true;
+}
+document.addEventListener('click', unblockSound);
+document.addEventListener('keydown', unblockSound);
+// show the message only while some video is blocked
+setInterval(() => {
+  document.getElementById('soundHint').hidden = !document.querySelector('video[data-blocked]');
+}, 500);
+
+// Full screen: double-click or press F.
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+
+// Opened on the projector by "Open Audience Screen"? Try to go full screen straight away.
+// Browsers may need one click on this screen first, so a single click also does it.
+const projectorMode = new URLSearchParams(location.search).has('projector');
+if (projectorMode) {
+  const goFull = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); };
+  goFull();
+  document.addEventListener('click', goFull);
+  document.getElementById('hint').innerHTML = 'Click once anywhere here for full screen<br><small>F = full screen on / off · Esc = leave full screen</small>';
+} else {
+  document.addEventListener('dblclick', toggleFullscreen);
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+  // arrow keys on this screen also control the show
+  const fwd = ['ArrowRight', 'ArrowDown', ' ', 'PageDown'], back = ['ArrowLeft', 'ArrowUp', 'PageUp'];
+  if (window.opener && (fwd.includes(e.key) || back.includes(e.key))) {
+    e.preventDefault();
+    window.opener.postMessage({ type: 'key', dir: fwd.includes(e.key) ? 1 : -1 }, '*');
+  }
+});
+
+// Hide the hint after a few seconds, and hide the mouse when it's still.
+// On the projector the hint stays until the screen is really full screen.
+const hideHint = () => document.getElementById('hint').classList.add('gone');
+if (projectorMode) {
+  document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) hideHint(); });
+  if (document.fullscreenElement) hideHint();
+} else setTimeout(hideHint, 5000);
+let cursorTimer;
+document.addEventListener('mousemove', () => {
+  document.body.classList.remove('hide-cursor');
+  clearTimeout(cursorTimer);
+  cursorTimer = setTimeout(() => document.body.classList.add('hide-cursor'), 2000);
+});
+</script>
+</body>
+</html>

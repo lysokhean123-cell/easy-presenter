@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<title>Easy Presenter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e3a8a">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/stage.css?v=54">
+<link rel="stylesheet" href="css/app.css?v=54">
+<script>
+  // Light / dark mode: set it before the page draws, so it never flashes the wrong colors.
+  try { if (localStorage.getItem('easypresenter.theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}
+</script>
+</head>
+<body>
+
+<!-- ================= 1. TOP BAR ================= -->
+<header class="topbar">
+  <div class="brand"><span class="logo">✦</span><span data-i18n="appName"></span></div>
+  <input id="presTitle" class="pres-title" spellcheck="false" aria-label="Presentation title">
+  <span id="saveState" class="save-state"></span>
+  <button class="top-btn update-btn" id="updateBtn" hidden title="A new version is ready. Click when you are NOT presenting.">⬆ Update ready</button>
+  <button class="top-btn" data-cmd="toggleGrid">▦ <span data-i18n="allSlides"></span></button>
+  <button class="top-btn" data-cmd="shortcuts" title="F1">⌨ Shortcuts</button>
+  <button class="top-btn" data-cmd="help">❓ <span data-i18n="help"></span></button>
+  <button class="top-btn theme-btn" id="themeBtn" data-cmd="toggleTheme" title="Light / dark mode">🌙 Dark</button>
+</header>
+
+<!-- ================= 2. RIBBON TABS (like PowerPoint) ================= -->
+<nav class="tabs">
+  <button class="tab active" data-tab="home" data-i18n="tabHome"></button>
+  <button class="tab" data-tab="insert" data-i18n="tabInsert"></button>
+  <button class="tab" data-tab="background" data-i18n="tabBackground"></button>
+  <button class="tab" data-tab="transitions">Transitions</button>
+  <button class="tab" data-tab="timer" data-i18n="tabTimer"></button>
+  <button class="tab" data-tab="present" data-i18n="tabPresent"></button>
+  <button class="tab claude-tab" data-tab="claude" data-i18n="tabClaude"></button>
+</nav>
+
+<!-- ================= 3. RIBBON BUTTONS ================= -->
+<!-- Every button with data-cmd="xyz" runs Commands.xyz() in js/app.js -->
+<section class="ribbon">
+
+  <!-- HOME -->
+  <div class="panel" data-panel="home">
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb" data-cmd="newSlide"><span class="ic">➕</span><span data-i18n="newSlide"></span></button>
+        <button class="rb" data-cmd="duplicateSlide"><span class="ic">⧉</span><span data-i18n="duplicate"></span></button>
+        <button class="rb" data-cmd="deleteSlide"><span class="ic">🗑️</span><span data-i18n="deleteSlide"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpSlides"></div>
+    </div>
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb" data-cmd="undo"><span class="ic">↶</span><span data-i18n="undo"></span></button>
+        <button class="rb" data-cmd="redo"><span class="ic">↷</span><span data-i18n="redo"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpEdit"></div>
+    </div>
+    <!-- font tools, like PowerPoint (see TextFormat in js/richtext.js) -->
+    <div class="group font-group keep-edit" id="fontGroup" title="Click a text box. Double-click it to highlight words.">
+      <div class="font-tools">
+        <div class="font-row">
+          <select id="fmtFont" data-fmt="fontFamily" data-fontsearch="ribbon" aria-label="Font"></select>
+          <button class="fb" data-fontsearch="ribbon" title="Search fonts (Ctrl+Shift+F)">🔍</button>
+          <select id="fmtSize" data-fmt="fontSize" aria-label="Font size"></select>
+          <button class="fb" data-size="4" title="Bigger">A▲</button>
+          <button class="fb" data-size="-4" title="Smaller">A▼</button>
+        </div>
+        <div class="font-row">
+          <button class="fb" data-toggle="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+          <button class="fb" data-toggle="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+          <button class="fb" data-toggle="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+          <label class="fb color-fb" title="Text color">Color <input type="color" id="fmtColor" data-fmt="color"></label>
+          <button class="fb" data-cmd="fontToGroup" title="Copy this box's font, size, color and bold to the same box on every slide in this group">📑 To Group</button>
+        </div>
+      </div>
+      <div class="group-label">Font</div>
+    </div>
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb" data-cmd="newFile"><span class="ic">📄</span><span data-i18n="newFile"></span></button>
+        <button class="rb" data-cmd="openFile"><span class="ic">📂</span><span data-i18n="openFile"></span></button>
+        <button class="rb" data-cmd="saveFile"><span class="ic">💾</span><span data-i18n="saveFile"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpFile"></div>
+    </div>
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb" data-cmd="help"><span class="ic">❓</span><span data-i18n="help"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpHelp"></div>
+    </div>
+  </div>
+
+  <!-- TRANSITIONS (buttons are made by TransitionUI in js/app.js) -->
+  <div class="panel" data-panel="transitions" hidden>
+    <div class="group">
+      <div class="group-btns" id="transButtons"></div>
+      <div class="group-label">Style (selected slide)</div>
+    </div>
+    <div class="group">
+      <div class="group-btns" id="textAnimButtons"></div>
+      <div class="group-label">Text animation (selected slide) · background stays still</div>
+    </div>
+    <div class="group">
+      <div class="group-btns trans-tools">
+        <button class="rb big" data-cmd="applyTransitionAll"><span class="ic">📑</span><span>Apply to All Slides</span></button>
+        <label class="countdown-msg"><span>Speed (all slides)</span>
+          <select id="transSpeed"><option value="fast">Fast</option><option value="normal">Normal</option><option value="slow">Slow</option></select></label>
+        <button class="rb" data-cmd="previewTransition"><span class="ic">▶️</span><span>Preview</span></button>
+      </div>
+      <div class="group-label">Options</div>
+    </div>
+  </div>
+
+  <!-- INSERT -->
+  <div class="panel" data-panel="insert" hidden>
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb big" data-cmd="importPdf"><span class="ic">&#128196;</span><span>PDF</span></button>
+        <button class="rb big" data-cmd="importPptx"><span class="ic">📊</span><span>PowerPoint</span></button>
+      </div>
+      <div class="group-label">Import</div>
+    </div>
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb" data-cmd="addText"><span class="ic">🔤</span><span data-i18n="textBox"></span></button>
+        <button class="rb" data-cmd="addTitle"><span class="ic">🅰️</span><span data-i18n="title"></span></button>
+        <button class="rb big" data-cmd="addSong"><span class="ic">🎵</span><span data-i18n="song"></span></button>
+        <button class="rb big" data-cmd="addBible"><span class="ic">📖</span><span>Bible</span></button>
+      </div>
+      <div class="group-label" data-i18n="grpText"></div>
+    </div>
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb" data-cmd="addImage"><span class="ic">🖼️</span><span data-i18n="image"></span></button>
+        <button class="rb" data-cmd="addVideo"><span class="ic">🎬</span><span data-i18n="video"></span></button>
+        <button class="rb" data-cmd="openMedia"><span class="ic">🗃️</span><span data-i18n="mediaLibrary"></span></button>
+        <button class="rb" data-cmd="addTimer"><span class="ic">⏱️</span><span data-i18n="timer"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpMedia"></div>
+    </div>
+  </div>
+
+  <!-- BACKGROUND -->
+  <div class="panel" data-panel="background" hidden>
+    <div class="group">
+      <div class="group-btns">
+        <label class="rb color-rb"><input type="color" id="ribbonBgColor"><span data-i18n="bgColor"></span></label>
+        <button class="rb" data-cmd="bgImage"><span class="ic">🖼️</span><span data-i18n="bgImage"></span></button>
+        <button class="rb" data-cmd="bgVideo"><span class="ic">🎞️</span><span data-i18n="bgVideo"></span></button>
+        <button class="rb" data-cmd="openMedia"><span class="ic">🗃️</span><span data-i18n="fromLibrary"></span></button>
+        <button class="rb" data-cmd="bgRemove"><span class="ic">✖</span><span data-i18n="bgRemove"></span></button>
+        <button class="rb" data-cmd="bgApplyAll"><span class="ic">📑</span><span data-i18n="applyAll"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpBackground"></div>
+    </div>
+    <div class="group">
+      <div class="group-btns slider-group">
+        <span class="ic">🌗</span><input type="range" id="ribbonDim" min="0" max="0.9" step="0.05">
+      </div>
+      <div class="group-label" data-i18n="grpDim"></div>
+    </div>
+  </div>
+
+  <!-- TIMER -->
+  <div class="panel" data-panel="timer" hidden>
+    <div class="group">
+      <div class="group-btns countdown-group">
+        <label class="countdown-msg"><span data-i18n="countdownMsgLabel"></span>
+          <input type="text" id="timerMsg" value="Service starts in"></label>
+        <button class="rb big go-countdown" data-cmd="showCountdown"><span class="ic">📺</span><span data-i18n="showCountdown"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpCountdown"></div>
+    </div>
+    <div class="group">
+      <div class="group-btns preset-btns">
+        <button class="preset" data-cmd="timerPreset" data-min="1">1</button>
+        <button class="preset" data-cmd="timerPreset" data-min="3">3</button>
+        <button class="preset" data-cmd="timerPreset" data-min="5">5</button>
+        <button class="preset" data-cmd="timerPreset" data-min="10">10</button>
+        <button class="preset" data-cmd="timerPreset" data-min="15">15</button>
+      </div>
+      <div class="group-label" data-i18n="grpPresets"></div>
+    </div>
+    <div class="group">
+      <div class="group-btns timer-set">
+        <label><input type="number" id="timerMin" min="0" max="600" value="5"><span data-i18n="minutes"></span></label>
+        <label><input type="number" id="timerSec" min="0" max="59" value="0"><span data-i18n="seconds"></span></label>
+        <button class="rb" data-cmd="timerSet"><span class="ic">✔️</span><span data-i18n="setTimer"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpTimerSet"></div>
+    </div>
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb" data-cmd="timerStart"><span class="ic">▶️</span><span data-i18n="start"></span></button>
+        <button class="rb" data-cmd="timerPause"><span class="ic">⏸️</span><span data-i18n="pause"></span></button>
+        <button class="rb" data-cmd="timerReset"><span class="ic">🔄</span><span data-i18n="reset"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpTimerRun"></div>
+    </div>
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb" data-cmd="addTimer"><span class="ic">⏱️</span><span data-i18n="insertTimer"></span></button>
+        <button class="rb toggle" data-cmd="timerOverlay"><span class="ic">📍</span><span data-i18n="timerOverlay"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpTimerShow"></div>
+    </div>
+  </div>
+
+  <!-- PRESENT -->
+  <div class="panel" data-panel="present" hidden>
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb big" data-cmd="openOutput"><span class="ic">🖥️</span><span data-i18n="openOutput"></span></button>
+        <button class="rb big" data-cmd="toggleGrid"><span class="ic">▦</span><span data-i18n="allSlides"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpScreen"></div>
+    </div>
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb" data-cmd="videoPlay"><span class="ic">▶️</span><span data-i18n="vPlay"></span></button>
+        <button class="rb" data-cmd="videoPause"><span class="ic">⏸️</span><span data-i18n="vPause"></span></button>
+        <button class="rb" data-cmd="videoRestart"><span class="ic">⏮️</span><span data-i18n="vRestart"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpVideo"></div>
+    </div>
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb" data-cmd="prev"><span class="ic">◀️</span><span data-i18n="prev"></span></button>
+        <button class="rb" data-cmd="goLive"><span class="ic">📺</span><span data-i18n="goLive"></span></button>
+        <button class="rb" data-cmd="next"><span class="ic">▶️</span><span data-i18n="next"></span></button>
+        <button class="rb" data-cmd="black"><span class="ic">⬛</span><span data-i18n="black"></span></button>
+        <button class="rb" data-cmd="clear"><span class="ic">🆎</span><span data-i18n="clearText"></span></button>
+        <button class="rb" data-cmd="logo"><span class="ic">🏷️</span><span data-i18n="logo"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpControl"></div>
+    </div>
+    <div class="group">
+      <div class="group-btns trans-tools">
+        <button class="rb" data-cmd="chooseLogo"><span class="ic">🖼️</span><span data-i18n="chooseLogo"></span></button>
+        <button class="rb" data-cmd="editLogo"><span class="ic">✏️</span><span>Edit Logo</span></button>
+      </div>
+      <div class="group-label">Logo group (L)</div>
+    </div>
+  </div>
+
+  <!-- CLAUDE AI -->
+  <div class="panel" data-panel="claude" hidden>
+    <div class="group">
+      <div class="group-btns">
+        <button class="rb big" data-cmd="findLyrics"><span class="ic">✨</span><span data-i18n="findLyrics"></span></button>
+        <button class="rb" data-cmd="translateSlide"><span class="ic">🌐</span><span data-i18n="translateSlide"></span></button>
+        <button class="rb" data-cmd="claudeSettings"><span class="ic">🔑</span><span data-i18n="claudeSettings"></span></button>
+      </div>
+      <div class="group-label" data-i18n="grpClaude"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 4. WORKSPACE ================= -->
+<main class="workspace">
+  <aside class="slides-panel">
+    <div class="side-tabs">
+      <button class="side-tab active" data-side="slides">🗂️ <span data-i18n="sideSlides"></span> <span id="slideCount" class="count"></span></button>
+      <button class="side-tab" data-side="songs">🎵 <span data-i18n="sideSongs"></span></button>
+      <button class="side-tab" data-side="media">🖼️ <span data-i18n="sideMedia"></span></button>
+      <button class="side-tab" data-side="folders">📁 <span data-i18n="sideGroups"></span></button>
+    </div>
+
+    <!-- Saved slide groups (folders) -->
+    <div class="side-pane" data-pane="folders" hidden>
+      <div class="pane-tools">
+        <button class="btn primary wide-btn" id="folderSave">💾 <span data-i18n="folderSaveCurrent"></span></button>
+        <input id="folderSearch" type="search" data-i18n-ph="folderSearch">
+      </div>
+      <div id="folderList" class="folder-list"></div>
+    </div>
+
+    <!-- Slides -->
+    <div class="side-pane" data-pane="slides">
+      <div class="pane-tools two">
+        <button class="btn" data-cmd="newSlide">＋ <span data-i18n="newSlide"></span></button>
+        <button class="btn" data-cmd="newGroup">📁 <span data-i18n="newGroup"></span></button>
+        <button class="btn import-btn" data-cmd="importPdf" title="Add a PDF as a new slide group (keeps the PDF's look)">&#128196; Import PDF</button>
+        <button class="btn import-btn" data-cmd="importPptx" title="Add a PowerPoint (.pptx) as a new slide group">&#128202; PowerPoint</button>
+      </div>
+      <div id="slideList" class="slide-list"></div>
+    </div>
+
+    <!-- Songs library -->
+    <div class="side-pane" data-pane="songs" hidden>
+      <div class="pane-tools">
+        <button class="btn primary wide-btn" data-cmd="addSong">＋ <span data-i18n="newSong"></span></button>
+        <input id="songSearch" type="search" data-i18n-ph="searchSongs">
+      </div>
+      <div id="songList" class="song-list"></div>
+      <div class="pane-foot">
+        <button class="btn" id="songsExport">⬇ <span data-i18n="exportSongs"></span></button>
+        <button class="btn" id="songsImport">⬆ <span data-i18n="importSongs"></span></button>
+      </div>
+    </div>
+
+    <!-- Media library -->
+    <div class="side-pane" data-pane="media" hidden>
+      <div class="pane-tools">
+        <button class="btn primary wide-btn" id="mediaImport">＋ <span data-i18n="importMedia"></span></button>
+        <p class="pane-tip" data-i18n="mediaTip"></p>
+      </div>
+      <div id="mediaList" class="media-list"></div>
+    </div>
+  </aside>
+
+  <section class="editor-area">
+    <div id="editorWrap" class="stage-wrap"><div id="editorStage" class="stage edit-mode"></div></div>
+    <div class="editor-hint" data-i18n="editorHint"></div>
+  </section>
+
+  <aside id="props" class="props-panel"></aside>
+</main>
+
+<!-- ================= 5. LIVE BAR ================= -->
+<footer class="livebar">
+  <!-- drag this edge up/down to resize the bar; 🔒 stops it moving -->
+  <div class="live-resize" id="liveResize" title="Drag up or down to make this bar bigger or smaller"></div>
+  <div class="live-preview">
+    <div class="live-label"><span class="rec"></span><span data-i18n="live"></span> <span id="liveNum"></span></div>
+    <div id="liveWrap" class="stage-wrap"><div id="liveStage" class="stage"></div></div>
+  </div>
+  <div class="live-controls">
+    <button class="lb" data-cmd="prev">◀ <span data-i18n="prev"></span></button>
+    <button class="lb primary" data-cmd="goLive">📺 <span data-i18n="goLive"></span></button>
+    <button class="lb" data-cmd="next"><span data-i18n="next"></span> ▶</button>
+    <button class="lb" id="btnBlack" data-cmd="black">⬛ <span data-i18n="black"></span></button>
+    <button class="lb" id="btnClear" data-cmd="clear">🆎 <span data-i18n="clearText"></span></button>
+    <button class="lb" id="btnLogo" data-cmd="logo">🏷️ <span data-i18n="logo"></span></button>
+    <button class="lb" id="btnLiveBg" data-cmd="liveBackground" title="Change the background on the screen now (B for black is separate)">🌄 <span>Background</span></button>
+    <button class="lb" id="btnMusic" data-cmd="music" title="Play mp3 music for the service">🎵 <span>Music</span></button>
+    <button class="lb grid-btn" data-cmd="toggleGrid">▦ <span data-i18n="allSlides"></span></button>
+  </div>
+  <div class="video-ctl">
+    <span class="vc-label">🎬 <span data-i18n="grpVideo"></span></span>
+    <div class="timer-btns">
+      <button data-cmd="videoRestart" aria-label="Restart video" title="Restart">⏮</button>
+      <button data-cmd="videoPlay" aria-label="Play video" title="Play (P)">▶</button>
+      <button data-cmd="videoPause" aria-label="Pause video" title="Pause">⏸</button>
+    </div>
+  </div>
+  <div class="live-timer-col">
+  <!-- 🔒 locks the bar size (the drag edge is the top of this bar) -->
+  <button class="live-lock" id="liveLock" type="button"></button>
+  <div class="live-timer">
+    <div id="timerReadout" class="timer-readout">5:00</div>
+    <div class="timer-btns">
+      <button data-cmd="timerStart" aria-label="Start" title="Start">▶</button>
+      <button data-cmd="timerPause" aria-label="Pause" title="Pause">⏸</button>
+      <button data-cmd="timerReset" aria-label="Reset" title="Reset">⟲</button>
+      <button class="show-cd" data-cmd="showCountdown" title="Show countdown to the audience">📺 <span data-i18n="showShort"></span></button>
+    </div>
+  </div>
+  </div>
+  <div class="live-output">
+    <button class="lb output-btn" data-cmd="openOutput">🖥️ <span data-i18n="openOutput"></span></button>
+    <div class="out-status"><span id="outDot" class="dot off"></span><span id="outText"></span></div>
+  </div>
+</footer>
+
+<!-- ================= POP-UP: SONG LYRICS ================= -->
+<div class="modal" id="songModal" hidden>
+  <div class="modal-card wide">
+    <div class="modal-head"><h2>🎵 <span data-i18n="songWindowTitle"></span></h2><button class="x" data-close aria-label="Close">✕</button></div>
+    <div class="modal-body song-grid">
+      <div class="song-left">
+        <label class="f"><span data-i18n="songTitle"></span><input id="songTitle" type="text"></label>
+        <label class="f"><span data-i18n="artist"></span><input id="songArtist" type="text"></label>
+        <label class="f"><span data-i18n="language"></span>
+          <select id="songLang"><option value="km" data-i18n="khmer"></option><option value="en" data-i18n="english"></option></select></label>
+        <button class="btn claude wide" id="songFind" data-i18n="askFind"></button>
+        <p class="tip" data-i18n="songTip"></p>
+        <label class="f"><span data-i18n="linesPerSlide"></span>
+          <select id="songLines"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <label class="f"><span data-i18n="layout"></span>
+          <select id="songLayout"><option value="full" data-i18n="layoutFull"></option><option value="lower" data-i18n="layoutLower"></option></select></label>
+        <label class="check"><input type="checkbox" id="songTitleSlide" checked> <span data-i18n="titleSlide"></span></label>
+
+        <h4 class="song-style-head" data-i18n="songLook"></h4>
+        <div class="f"><span data-i18n="font"></span>
+          <div class="row font-pick"><select id="songFont" data-fontsearch="song"></select>
+          <button type="button" class="btn step" data-fontsearch="song" title="Search fonts">🔍</button></div></div>
+        <div class="f"><span data-i18n="size"></span>
+          <div class="row"><input type="range" id="songSizeRange" min="30" max="200" value="100">
+          <input type="number" id="songSize" class="num" min="20" max="300" data-i18n-ph="auto"></div></div>
+        <label class="f"><span data-i18n="color"></span><input type="color" id="songColor" value="#ffffff"></label>
+        <div class="f"><span data-i18n="preview"></span>
+          <div id="songPreview" class="stage-wrap song-preview"><div id="songPreviewStage" class="stage"></div></div></div>
+      </div>
+      <div class="song-right">
+        <label class="f grow"><span data-i18n="lyrics"></span><textarea id="songLyrics" data-i18n-ph="lyricsPh"></textarea></label>
+        <button class="btn claude" id="songTranslate" data-i18n="askTranslate"></button>
+        <label class="f grow"><span data-i18n="translation"></span><textarea id="songTranslation" data-i18n-ph="translationPh"></textarea></label>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <div id="songMsg" class="msg"></div>
+      <button class="btn" data-close data-i18n="cancel"></button>
+      <button class="btn" id="songSave">💾 <span data-i18n="saveSong"></span></button>
+      <button class="btn primary" id="songCreate" data-i18n="addSongSlides"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= POP-UP: BIBLE VERSES ================= -->
+<div class="modal" id="bibleModal" hidden>
+  <div class="modal-card wide">
+    <div class="modal-head"><h2>📖 Bible Verses</h2><button class="x" data-close aria-label="Close">✕</button></div>
+    <div class="modal-body song-grid">
+      <div class="song-left">
+        <div class="f bible-ref"><span>Book + chapter (shown top left)</span>
+          <input id="bibleRef" type="text" placeholder="Type a book: M, Mat, ម៉ា…" autocomplete="off">
+          <div id="bibleBooks" class="bible-books" hidden></div>
+          <small class="tip">Pick a book from the list, then type the chapter, like <b>Matthew 5</b>. The verse numbers come from your pasted text.</small></div>
+        <label class="f"><span>Verses per slide</span>
+          <select id="biblePer"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+        <label class="f"><span>Reference on the slides</span>
+          <select id="bibleRefMode"><option value="all" selected>Whole passage on every slide (Matthew 5:1-10)</option><option value="own">Each slide's own verses (Matthew 5:1-2)</option></select></label>
+        <label class="check"><input type="checkbox" id="bibleNums" checked> <span>Show verse numbers (small)</span></label>
+        <h4 class="song-style-head">Look</h4>
+        <div class="f"><span data-i18n="font"></span>
+          <div class="row font-pick"><select id="bibleFont"></select></div></div>
+        <div class="f"><span data-i18n="size"></span>
+          <div class="row"><input type="range" id="bibleSizeRange" min="30" max="200" value="80">
+          <input type="number" id="bibleSize" class="num" min="20" max="300" data-i18n-ph="auto"></div></div>
+        <label class="f"><span data-i18n="color"></span><input type="color" id="bibleColor" value="#ffffff"></label>
+        <div class="f"><span data-i18n="preview"></span>
+          <div id="biblePreview" class="stage-wrap song-preview"><div id="biblePreviewStage" class="stage"></div></div></div>
+      </div>
+      <div class="song-right">
+        <label class="f grow"><span>Bible verses (paste them here)</span><textarea id="bibleText" placeholder="Copy the verses from the internet and paste them here, with their verse numbers. Example:&#10;2 He was with God in the beginning. 3 Through him all things were made…"></textarea></label>
+        <p class="tip">Keep the verse numbers when you copy. The first number in your text is the first verse (a paste starting with <b>1</b> starts at verse 1, one starting with <b>5</b> starts at verse 5), so the reference is exact, like <b>Matthew 5:1-10</b>.</p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <div id="bibleMsg" class="msg"></div>
+      <button class="btn" data-close data-i18n="cancel"></button>
+      <button class="btn primary" id="bibleCreate">📖 Create Slides</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= POP-UP: CLAUDE SETTINGS ================= -->
+<div class="modal" id="claudeModal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>🔑 <span data-i18n="claudeWindowTitle"></span></h2><button class="x" data-close aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <label class="f"><span data-i18n="apiKey"></span><input id="claudeKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+      <p class="tip" data-i18n="apiKeyHelp"></p>
+      <label class="f"><span data-i18n="model"></span><select id="claudeModel"></select></label>
+      <p class="tip">🔒 <span data-i18n="keyWarning"></span></p>
+    </div>
+    <div class="modal-foot">
+      <div id="claudeMsg" class="msg"></div>
+      <button class="btn" id="claudeTest" data-i18n="test"></button>
+      <button class="btn primary" id="claudeSave" data-i18n="save"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= POP-UP: GUIDE ================= -->
+<div class="modal" id="helpModal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>❓ <span data-i18n="helpTitle"></span></h2><button class="x" data-close aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <ol class="help-list">
+        <li data-i18n="help1"></li><li data-i18n="help2"></li><li data-i18n="help3"></li>
+        <li data-i18n="help4"></li><li data-i18n="help5"></li><li data-i18n="help6"></li>
+      </ol>
+    </div>
+    <div class="modal-foot"><div class="msg"></div><button class="btn primary" data-close data-i18n="close"></button></div>
+  </div>
+</div>
+
+<!-- ================= KEYBOARD SHORTCUTS (filled by js/shortcuts.js) ================= -->
+<div class="modal" id="keysModal" hidden>
+  <div class="modal-card wide">
+    <div class="modal-head"><h2>⌨ Keyboard Shortcuts</h2><button class="x" data-close aria-label="Close">✕</button></div>
+    <div class="modal-body"><div id="keysSheet" class="keys-sheet"></div></div>
+    <div class="modal-foot"><div class="msg">Shortcuts pause while you are typing in a box.</div><button class="btn primary" data-close data-i18n="close"></button></div>
+  </div>
+</div>
+
+<!-- ================= ALL SLIDES GRID (choose what to show) ================= -->
+<div id="gridView" class="grid-view" hidden>
+  <div class="grid-head">
+    <h2>▦ <span data-i18n="allSlides"></span></h2>
+    <span class="grid-hint" data-i18n="gridHint"></span>
+    <button class="lb grid-close" data-cmd="toggleGrid">✕ <span data-i18n="close"></span></button>
+  </div>
+  <div id="gridList" class="grid-list"></div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<!-- Scripts (order matters: helpers first, app.js last) -->
+<script src="js/i18n.js?v=54"></script>
+<script src="js/render.js?v=54"></script>
+<script src="js/store.js?v=54"></script>
+<script src="js/transitions.js?v=54"></script>
+<script src="js/richtext.js?v=54"></script>
+<script src="js/fontpicker.js?v=54"></script>
+<script src="js/editor.js?v=54"></script>
+<script src="js/props.js?v=54"></script>
+<script src="js/claude.js?v=54"></script>
+<script src="js/lyrics.js?v=54"></script>
+<script src="js/bible.js?v=54"></script>
+<script src="js/library.js?v=54"></script>
+<script src="js/grouplib.js?v=54"></script>
+<script src="js/logo.js?v=54"></script>
+<script src="js/pptx.js?v=54"></script>
+<script src="js/pdfimport.js?v=54"></script>
+<script src="js/shortcuts.js?v=54"></script>
+<script src="js/tooltips.js?v=54"></script>
+<script src="js/music.js?v=54"></script>
+<script src="js/app.js?v=54"></script>
+<script src="js/pwa.js?v=54"></script>
+</body>
+</html>
